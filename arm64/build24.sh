@@ -1057,13 +1057,21 @@ PACKAGES="$PACKAGES luci-app-ramfree luci-i18n-ramfree-zh-cn"
 # 追加自定义包
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
 
-# 取最新 Release 里的 ipk 直链（排除 .apk）
+# ===== 在线拉取 OpenClash 最新 ipk（不锁版本号）=====
+echo "🔄 正在获取 OpenClash 最新 Release 资产..."
 PKG_URL=$(curl -fsSL https://api.github.com/repos/vernesong/OpenClash/releases/latest \
   | jsonfilter -e '@.assets[*].browser_download_url' \
   | grep '\.ipk$' | head -n1)
 
-echo "OpenClash 下载地址: $PKG_URL"
-curl -L --retry 3 -o imagebuilder/packages/luci-app-openclash_all.ipk "$PKG_URL"
+if [ -n "$PKG_URL" ]; then
+  echo "OpenClash 下载地址: $PKG_URL"
+  mkdir -p packages
+  curl -L --retry 3 -o packages/luci-app-openclash_all.ipk "$PKG_URL"
+  ls -lh packages/luci-app-openclash_all.ipk
+else
+  echo "⚠️ 未解析到 OpenClash ipk（API 被限流或网络异常），请检查后重试"
+  exit 1
+fi
 
 # 构建镜像
 echo "开始构建......打印所有包名===="
