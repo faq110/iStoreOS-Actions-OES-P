@@ -1057,19 +1057,47 @@ PACKAGES="$PACKAGES luci-app-ramfree luci-i18n-ramfree-zh-cn"
 # 追加自定义包
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
 
-# ===== 在线拉取 OpenClash 最新 ipk（不锁版本号）=====
-echo "🔄 正在获取 OpenClash 最新 Release 资产..."
-PKG_URL=$(curl -fsSL https://api.github.com/repos/vernesong/OpenClash/releases/latest \
-  | jsonfilter -e '@.assets[*].browser_download_url' \
-  | grep '\.ipk$' | head -n1)
+# ===== 在线拉取 OpenClash ipk（自动跟最新，多级回退，不依赖 API 配额）=====
+OC_REPO="vernesong/OpenClash"
+OC_FALLBACK_TAG="v0.48.002"          # 兜底稳定版，可按需要改
+OC_IPK="luci-app-openclash_all.ipk" # 落地文件名；IB 认内部控制包名，不依赖文件名版本
 
-if [ -n "$PKG_URL" ]; then
-  echo "OpenClash 下载地址: $PKG_URL"
-  mkdir -p packages
-  curl -L --retry 3 -o packages/luci-app-openclash_all.ipk "$PKG_URL"
-  ls -lh packages/luci-app-openclash_all.ipk
+mkdir -p packages
+OC_URL=""
+
+# 第一级：抓 latest 页面解析最新 tag，拼直链（不走 api.github.com，避开 403 限流）
+OC_TAG=$(curl -fsSL https://github.com/${OC_REPO}/releases/latest \
+  | grep -oE 'releases/tag/v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 | sed 's#releases/tag/##')
+
+if [ -n "$OC_TAG" ]; then
+  OC_VER="${OC_TAG#v}"
+  # 该版本 ipk 命名规则：luci-app-openclash_<版本>_all.ipk
+  OC_URL="https://github.com/${OC_REPO}/releases/download/${OC_TAG}/luci-app-openclash_${OC_VER}_all.ipk"
+  echo "🔄 检测到最新 OpenClash: ${OC_TAG}"
 else
-  echo "⚠️ 未解析到 OpenClash ipk（API 限流或网络异常），终止构建"
+  echo "⚠️ 未能解析最新 tag，使用兜底版本 ${OC_FALLBACK_TAG}"
+fi
+
+# 第二级：直链探测；最新版直链 404 时回退到兜底稳定版
+if [ -n "$OC_URL" ] && ! curl -fsIL "$OC_URL" >/dev/null 2>&1; then
+  echo "⚠️ 最新版资产直链不可用，回退 ${OC_FALLBACK_TAG}"
+  OC_URL=""
+fi
+
+if [ -z "$OC_URL" ]; then
+  OC_FB_VER="${OC_FALLBACK_TAG#v}"
+  OC_URL="https://github.com/${OC_REPO}/releases/download/${OC_FALLBACK_TAG}/luci-app-openclash_${OC_FB_VER}_all.ipk"
+fi
+
+# 第三级：下载并校验文件非空
+echo "⬇️ 下载 OpenClash: $OC_URL"
+curl -L --retry 3 -fsSL -o packages/${OC_IPK} "$OC_URL"
+
+if [ -s "packages/${OC_IPK}" ]; then
+  echo "✅ OpenClash 包已就位:"
+  ls -lh packages/${OC_IPK}
+else
+  echo "⚠️ OpenClash 下载失败（文件为空），终止构建"
   exit 1
 fi
 
