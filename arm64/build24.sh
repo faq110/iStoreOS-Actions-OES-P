@@ -1037,6 +1037,8 @@ PACKAGES="$PACKAGES xz"
 PACKAGES="$PACKAGES xz-utils"
 PACKAGES="$PACKAGES zlib"
 PACKAGES="$PACKAGES zram-swap"
+# OpenClash（firewall4/nftables 体系）
+PACKAGES="$PACKAGES luci-app-openclash ruby ruby-yaml kmod-tun kmod-nft-tproxy"
 
 # 固件构建必要
 PACKAGES="$PACKAGES -libustream-mbedtls perlbase-time"
@@ -1054,6 +1056,14 @@ PACKAGES="$PACKAGES luci-app-ramfree luci-i18n-ramfree-zh-cn"
 
 # 追加自定义包
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
+
+# 取最新 Release 里的 ipk 直链（排除 .apk）
+PKG_URL=$(curl -fsSL https://api.github.com/repos/vernesong/OpenClash/releases/latest \
+  | jsonfilter -e '@.assets[*].browser_download_url' \
+  | grep '\.ipk$' | head -n1)
+
+echo "OpenClash 下载地址: $PKG_URL"
+curl -L --retry 3 -o imagebuilder/packages/luci-app-openclash_all.ipk "$PKG_URL"
 
 # 构建镜像
 echo "开始构建......打印所有包名===="
