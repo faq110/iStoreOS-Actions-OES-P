@@ -1069,9 +1069,10 @@ if [ -n "$PKG_URL" ]; then
   curl -L --retry 3 -o packages/luci-app-openclash_all.ipk "$PKG_URL"
   ls -lh packages/luci-app-openclash_all.ipk
 else
-  echo "⚠️ 未解析到 OpenClash ipk（API 被限流或网络异常），请检查后重试"
+  echo "⚠️ 未解析到 OpenClash ipk（API 限流或网络异常），终止构建"
   exit 1
 fi
+
 
 # 构建镜像
 echo "开始构建......打印所有包名===="
